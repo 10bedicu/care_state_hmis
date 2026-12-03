@@ -152,7 +152,7 @@ def complete_encounters(self, cutoff=None):
 @current_app.on_after_finalize.connect
 def setup_periodic_tasks(sender, **kwargs):
     sender.add_periodic_task(
-        crontab(minute="*/10"),
+        crontab(hour=0, minute=0),
         complete_encounters.s(),
         name="auto_complete_encounters_at_midnight",
     )
