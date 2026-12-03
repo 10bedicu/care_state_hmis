@@ -79,13 +79,15 @@ Naive start timestamps are interpreted in the Celery timezone. Planned, terminal
 deleted, and post-cutoff encounters are excluded.
 
 Completion appends status history with an automatic source and scheduled cutoff,
-sets `updated_by` to null, fills a missing period end with the execution time, and
-uses CARE's existing device and location cleanup. Each encounter is processed in
-its own transaction with a row lock. Overlapping/repeated runs skip encounters
-already completed. Transient database failures retry up to three times, keeping
-the original cutoff; encounters committed before a failure are not changed again.
-Any other failure rolls back that encounter, is logged, and the run continues with
-the rest. There is no automatic catch-up for a missed Beat dispatch.
+sets `updated_by` to the `enc_autocomplete` service account (created on the first
+enabled run, with no usable password, and hidden from user lists by default), fills
+a missing period end with the execution time, and uses CARE's existing device and
+location cleanup. Each encounter is processed in its own transaction with a row
+lock. Overlapping/repeated runs skip encounters already completed. Transient
+database failures retry up to three times, keeping the original cutoff; encounters
+committed before a failure are not changed again. Any other failure rolls back that
+encounter, is logged, and the run continues with the rest. There is no automatic
+catch-up for a missed Beat dispatch.
 
 To run the focused tests from a CARE checkout with the plug installed and enabled:
 

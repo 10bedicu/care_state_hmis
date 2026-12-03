@@ -24,7 +24,10 @@ from encounter_auto_complete.settings import (
     get_class_time_limits,
     plugin_settings,
 )
-from encounter_auto_complete.tasks import complete_encounters
+from encounter_auto_complete.tasks import (
+    SERVICE_ACCOUNT_USERNAME,
+    complete_encounters,
+)
 
 SETTING = "ENCOUNTER_AUTO_COMPLETE_RULES"
 MIDNIGHT = datetime(2026, 11, 26, tzinfo=ZoneInfo("Asia/Kolkata"))
@@ -241,7 +244,10 @@ class CompletionTests(CareAPITestBase):
             },
         )
         self.assertEqual(encounter.period["end"], completed_at.isoformat())
-        self.assertIsNone(encounter.updated_by_id)
+        self.assertEqual(encounter.updated_by.username, SERVICE_ACCOUNT_USERNAME)
+        encounter.updated_by.username_validator(SERVICE_ACCOUNT_USERNAME)
+        self.assertTrue(encounter.updated_by.is_service_account)
+        self.assertFalse(encounter.updated_by.has_usable_password())
         modified_date = encounter.modified_date
         self.assertEqual(self.run_task(), 0)
         encounter.refresh_from_db()
