@@ -12,6 +12,7 @@ This repository packages backend plugins that can be installed together from a s
 | `encounter_access_authorization` | Adds custom encounter authorization rules for restarting completed encounters. |
 | `appointment_invoice_payment` | Creates and settles appointment-linked invoices when charge items are attached to bookings. |
 | `encounter_auto_complete` | Completes configured encounter classes across all facilities at midnight. |
+| `questionnaire_actions` | Adds questionnaire actions to Questionnaire Studio, starting with "Redirect": after an encounter form is submitted, send the submitter to another questionnaire, a report, or a patient or encounter page. |
 
 ## Included Plugins
 
@@ -34,6 +35,15 @@ Overrides encounter authorization handling to support custom restart rules. Supe
 ### `appointment_invoice_payment`
 
 Automates billing for appointment bookings after a charge item is attached. The plugin can apply revisit pricing, issue an invoice, and create a corresponding payment reconciliation for the booking.
+
+### `questionnaire_actions`
+
+Adds actions to Questionnaire Studio's "Then" list. "Redirect" sends the
+submitter of an encounter form to another questionnaire, a report, or a
+patient or encounter page once the form is saved. Actions
+that act in the browser need the matching handlers in the `care_govt_hmis_fe`
+frontend plug. See [`questionnaire_actions/README.md`](questionnaire_actions/README.md),
+which also explains how to add an action.
 
 ## Local Development
 

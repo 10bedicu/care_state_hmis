@@ -55,6 +55,8 @@ setup(
             "encounter_identifiers.*",
             "encounter_auto_complete",
             "encounter_auto_complete.*",
+            "questionnaire_actions",
+            "questionnaire_actions.*",
         ]
     ),
     test_suite="tests",
