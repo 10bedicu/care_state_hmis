@@ -116,7 +116,7 @@ class EncounterLocationExtension(PlugExtension):
             "location": {
                 "type": "string",
                 "title": "Ward/Wing Admitted To",
-                "x-ui": {"render_blacklist": ["ip_admission_form"]}
+                "x-ui": {"render_blacklist": ["admission_form"]}
             },
         },
         **({"required": ["location"]} if plugin_settings.HMIS_EXTENSIONS_LOCATION_REQUIRED else {}),
@@ -131,7 +131,7 @@ class EncounterLocationExtension(PlugExtension):
             "location": {
                 "type": "string",
                 "title": "Ward/Wing Admitted To",
-                "x-ui": {"render_blacklist": ["ip_admission_form"]}
+                "x-ui": {"render_blacklist": ["admission_form"]}
             },
         },
         "additionalProperties": "false"
