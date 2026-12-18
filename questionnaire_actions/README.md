@@ -12,7 +12,8 @@ frontend plug, [`care_govt_hmis_fe`](https://github.com/egovhealthcare/care_govt
 
 | Action | Slug | Type | Offered for | Needs the frontend? |
 | --- | --- | --- | --- | --- |
-| [Redirect](#redirect) | `redirect` | `REDIRECT` | Encounter questionnaires | Yes (opens the destination) |
+| [Redirect to questionnaire](#redirect-to-questionnaire) | `redirect_to_questionnaire` | `REDIRECT` | Encounter questionnaires, and "Encounters" action configurations | Yes (opens the questionnaire) |
+| [Redirect to path](#redirect-to-path) | `redirect_to_path` | `REDIRECT` | Encounter questionnaires, and "Encounters" action configurations | Yes (opens the path) |
 
 When several actions of one submission redirect, only the first one that ran
 takes effect.
@@ -96,7 +97,7 @@ It has no settings, models or migrations. Restart the backend after enabling it.
    ```
 
 2. **List it** in `INSTRUCTIONS` in `questionnaire_actions/instructions/__init__.py`.
-3. **Test it** in `questionnaire_actions/tests/` (see `test_redirect.py`).
+3. **Test it** in `questionnaire_actions/tests/` (see `test_redirect_to_path.py`).
    `test_registration.py` already checks that every listed action registers and
    renders for Studio.
 4. **Decide whether the browser must do something**, using the instruction type:
@@ -114,12 +115,15 @@ Keep in mind:
 
 - Studio builds the param form from the input schema: text (with an **(x)**
   button to insert answers), number, true/false, a dropdown (an Enum), and
-  JSON. Hints in `json_schema_extra` ask for more: `x-care-picker`
-  (`tag_config`, `questionnaire`, `report_template`) renders a picker that
-  stores the record's id, and `x-care-show-when: {"<param>": <value>}` shows a
-  param only while another param has that value. The `questionnaire` and
-  `report_template` pickers and `x-care-show-when` need a care_fe with Studio
-  support for them; without it the param is a plain text field.
+  JSON. A dropdown's choices can come from the database: add an `enum` to the
+  param in each response of the instruction list, as `studio.py` does for
+  "Redirect to questionnaire". Don't add it in `render_dict()`: CARE caches
+  that output once and shows it to every user. Studio labels each choice by
+  humanizing its value (`basic-checkup` shows as "Basic checkup"), so use
+  readable values such as slugs.
+- Studio shows every param of an instruction at once. Rather than params that
+  only apply to some choices, write one instruction per kind of action, as
+  the two redirects do.
 - Studio reads `{name}` in a text param as a reference to an answer and saves
   the value as an expression. Do not use `{…}` for your own placeholders.
 - A slug can be registered only once. If CARE or another plug already uses
@@ -127,78 +131,144 @@ Keep in mind:
 - Contexts available in CARE include `EncounterQuestionnaireContext` and
   `PatientQuestionnaireContext` (`care/action_evaluator/context_engine/contexts/`).
 
-## Redirect
+## Redirect to questionnaire
 
 | | |
 | --- | --- |
-| Slug | `redirect` |
-| Shown in Studio as | "Redirect" (badge: Redirect) |
+| Slug | `redirect_to_questionnaire` |
+| Shown in Studio as | "Redirect to questionnaire" (badge: Redirect) |
 | Type | `REDIRECT` |
-| Offered for | Encounter questionnaires (`EncounterQuestionnaireContext`) |
-| Module | `questionnaire_actions/instructions/redirect.py` |
+| Offered for | Encounter questionnaires, and **Encounters** configurations on the admin Actions page (`EncounterContext`) |
+| Module | `questionnaire_actions/instructions/redirect_to_questionnaire.py` |
 
-Sends the submitter to another screen once the form is saved. The backend only
-resolves and checks the destination; the frontend plug owns the route it maps
-to.
+Opens another questionnaire for the same patient, and encounter when there is
+one, once the form is saved. The backend only resolves and checks the
+questionnaire; the frontend plug owns the route it maps to.
 
-**Inputs** (Studio shows only the ones for the chosen destination):
+**Input:** `questionnaire`, required, picked from a dropdown in Studio and
+stored as the questionnaire's slug. A questionnaire id works too.
 
-| Param | Shown when | What it is |
-| --- | --- | --- |
-| `destination` ("Go to") | always | `questionnaire`, `report`, `patient` or `encounter` |
-| `questionnaire` | Go to = questionnaire | the questionnaire to open, picked in Studio (stored as its id) |
-| `template` | Go to = report | the report template to open, picked in Studio (stored as its id) |
-| `patient_page` | Go to = patient | `updates` (default), `demography`, `appointments`, `encounters`, `notes`, `files`, `accounts`, `clinical_history` |
-| `encounter_page` | Go to = encounter | `updates` (default), `medicines`, `notes`, `files`, `service_requests` |
+The dropdown lists the slugs of the active patient and encounter
+questionnaires the person using Studio can read, by the same rule as CARE's
+own questionnaire list; personal questionnaires are left out. Studio shows
+each as its humanized slug, for example `basic-checkup` as "Basic checkup".
+Stock Studio draws this from the schema's `enum`, so care_fe needs no change.
 
-**When the questionnaire is saved**, `authorize()` refuses a missing
-destination; a questionnaire that is missing, that the author cannot read, or
-whose subject is not a patient or encounter; and a report template that is
-missing or not a patient or encounter report.
+CARE caches the instruction list per process and shows that copy to every
+user, so the choices are not in it. `studio.py` wraps CARE's instruction
+list endpoint and adds the requesting user's choices to a copy of each
+response. New questionnaires show up without a restart. If a CARE upgrade
+renames that endpoint, a warning is logged and the param becomes a text
+field where a slug or id can still be typed.
 
-**When the form is submitted**, `evaluate()` checks the destination again for
-the submitter and this patient and encounter:
+**When the questionnaire is saved**, `authorize()` refuses a questionnaire
+that doesn't exist, that the author cannot read, or whose subject is not a
+patient or encounter.
 
-- **Questionnaire:** follows it to its latest revision; it must be active, of
-  the encounter's facility (or instance-wide), readable by the submitter, and
-  fillable by them (an encounter questionnaire also needs an encounter).
-- **Report:** the template must be active, of a patient or encounter context,
-  of the encounter's facility (or instance-wide), and the submitter must be
-  allowed to generate reports there.
-- **Encounter page:** needs an encounter.
-
-It reports:
+**When the form is submitted**, `evaluate()` finds the questionnaire. Slugs
+are unique per scope, not globally, so the most specific one wins: the
+submitter's own, the encounter's facility's, its organizations', then the
+instance's. An id is followed to its latest revision. It must be active, of
+the encounter's facility (or instance-wide), readable by the submitter, and
+fillable by them; an encounter questionnaire also needs an encounter. It
+reports:
 
 ```json
 {
   "performed": true,
-  "destination": "questionnaire",
   "patient": "<id>", "encounter": "<id>", "facility": "<id>",
-  "questionnaire": { "id": "<id>", "slug": "…", "title": "…", "subject_type": "encounter" },
-  "template": null,
-  "page": null,
-  "message": "Opening “…”"
+  "questionnaire": { "id": "<id>", "slug": "…", "title": "…", "subject_type": "encounter" }
 }
 ```
 
-When the destination can't be used, `performed` is `false` and `message`
-says why; CARE shows it as a toast and nothing opens. CARE also toasts the
-"Opening …" message of a successful redirect.
+The frontend plug opens:
 
-The frontend plug maps the result to a CARE route:
-
-| Destination | Route |
+| Questionnaire for | Route |
 | --- | --- |
-| questionnaire (encounter) | `/facility/<facility>/patient/<patient>/encounter/<encounter>/questionnaire/<questionnaire id>` |
-| questionnaire (patient) | `/facility/<facility>/patient/<patient>/questionnaire/<questionnaire id>` (`/patient/<patient>/…` without a facility) |
-| report (encounter) | `/facility/<facility>/patient/<patient>/encounter/<encounter>/report/template/<template slug>` |
-| report (patient) | `/facility/<facility>/patient/<patient>/report/template/<template slug>` |
-| patient | `/facility/<facility>/patient/<patient>/<patient_page>` |
-| encounter | `/facility/<facility>/patient/<patient>/encounter/<encounter>/<encounter_page>` |
+| an encounter | `/facility/<facility>/patient/<patient>/encounter/<encounter>/questionnaire/<questionnaire id>` |
+| a patient | `/facility/<facility>/patient/<patient>/questionnaire/<questionnaire id>` (`/patient/<patient>/…` without a facility) |
 
-**Use it in Studio:** open an encounter questionnaire, go to **Actions**, add
-an action with a condition, choose **Redirect** under **Then**, pick where to
-go, and save.
+## Redirect to path
+
+| | |
+| --- | --- |
+| Slug | `redirect_to_path` |
+| Shown in Studio as | "Redirect to path" (badge: Redirect) |
+| Type | `REDIRECT` |
+| Offered for | Encounter questionnaires, and **Encounters** configurations on the admin Actions page (`EncounterContext`) |
+| Module | `questionnaire_actions/instructions/redirect_to_path.py` |
+
+Opens a CARE page once the form is saved.
+
+**Input:** `path`, required, plain text: a CARE path starting with `/`.
+`:facilityId`, `:patientId` and `:encounterId` are filled in from the
+encounter, and `:accountId` with the patient's open account: the newest
+active, open account in the encounter's facility, the one CARE's own Account
+button opens. Each must be a whole path segment or a whole query value
+(`?patient_filter=:patientId`). Write them without `{ }`: Studio reads `{…}`
+as a reference to an answer.
+
+Some paths:
+
+| Page | Path |
+| --- | --- |
+| Patient's accounts | `/facility/:facilityId/patient/:patientId/accounts` |
+| Patient's open account | `/facility/:facilityId/billing/account/:accountId` |
+| Patient's files | `/facility/:facilityId/patient/:patientId/files` |
+| Encounter overview | `/facility/:facilityId/patient/:patientId/encounter/:encounterId/updates` |
+| Encounter medicines | `/facility/:facilityId/patient/:patientId/encounter/:encounterId/medicines` |
+| Discharge form | `/facility/:facilityId/patient/:patientId/encounter/:encounterId/questionnaire/encounter?toDischarge=true` |
+| A report | `/facility/:facilityId/patient/:patientId/encounter/:encounterId/report/template/<template slug>` |
+
+**When the questionnaire is saved**, `authorize()` refuses anything that isn't
+a CARE path: web addresses, `//host`, `javascript:`, spaces, backslashes,
+`{ }` and other placeholders. A value inserted from an answer with Studio's
+**(x)** button is accepted on save and checked on submit.
+
+**When the form is submitted**, `evaluate()` checks the path again and fills
+in the ids. A path using `:facilityId`, `:encounterId` or `:accountId` needs
+an encounter, and one using `:accountId` needs an open account; otherwise
+nothing opens and a toast says why.
+It reports:
+
+```json
+{ "performed": true, "path": "/facility/<id>/patient/<id>/accounts" }
+```
+
+The frontend plug opens the path as is, and only if it is a CARE path.
+
+## Both redirects
+
+When a redirect can't be used, `performed` is `false` and `message` says why;
+CARE shows it as a toast and nothing opens. A successful redirect has no
+`message`, so CARE shows no toast for it. When several redirects run for one
+save, only the first one takes effect.
+
+**Use them in Studio:** open an encounter questionnaire, go to **Actions**,
+add an action, choose **Redirect to questionnaire** or **Redirect to path**
+under **Then**, fill it in, and save.
+
+### After an encounter is created
+
+1. Open **Admin → Actions → New** and set **Runs for** to **Encounters**.
+2. Under **Then**, choose **Redirect to path** with, for example,
+   `/facility/:facilityId/patient/:patientId/accounts`, or **Redirect to
+   questionnaire**.
+3. Save.
+
+This needs a CARE that has the `ENCOUNTER` action context and runs those
+configurations when an encounter is created, and a care_fe that offers
+**Encounters** under **Runs for**. CARE runs them but drops their results, so
+this plug returns them (`encounter_results.py`): at start-up it wraps
+`EncounterViewSet.perform_actions` to keep the results and
+`EncounterViewSet.handle_create` to add them to the create response as
+`_actions`. Reads and updates are untouched. On a CARE whose
+`EncounterViewSet` does not run actions, the plug logs a warning and wraps
+nothing. When upgrading CARE, run this plug's tests: they check the wrapping.
+
+CARE doesn't run an instruction's save-time checks for action
+configurations, so a destination that can't be used saves, and is reported
+as a toast when the configuration runs, with nothing opened.
 
 ## Before you remove an action or disable the plug
 

@@ -12,7 +12,7 @@ This repository packages backend plugins that can be installed together from a s
 | `encounter_access_authorization` | Adds custom encounter authorization rules for restarting completed encounters. |
 | `appointment_invoice_payment` | Creates and settles appointment-linked invoices when charge items are attached to bookings. |
 | `encounter_auto_complete` | Completes configured encounter classes across all facilities at midnight. |
-| `questionnaire_actions` | Adds questionnaire actions to Questionnaire Studio, starting with "Redirect": after an encounter form is submitted, send the submitter to another questionnaire, a report, or a patient or encounter page. |
+| `questionnaire_actions` | Adds questionnaire actions to Questionnaire Studio: "Redirect to questionnaire" and "Redirect to path" send the user to another questionnaire or a CARE page after an encounter form is submitted or an encounter is created. |
 
 ## Included Plugins
 
@@ -38,9 +38,12 @@ Automates billing for appointment bookings after a charge item is attached. The 
 
 ### `questionnaire_actions`
 
-Adds actions to Questionnaire Studio's "Then" list. "Redirect" sends the
-submitter of an encounter form to another questionnaire, a report, or a
-patient or encounter page once the form is saved. Actions
+Adds actions to Questionnaire Studio's "Then" list. "Redirect to
+questionnaire" opens another questionnaire, chosen from a dropdown, and
+"Redirect to path" opens a CARE path such as
+`/facility/:facilityId/billing/account/:accountId`, once an encounter form is
+saved; from an "Encounters" action configuration they do the same after an
+encounter is created. Actions
 that act in the browser need the matching handlers in the `care_govt_hmis_fe`
 frontend plug. See [`questionnaire_actions/README.md`](questionnaire_actions/README.md),
 which also explains how to add an action.

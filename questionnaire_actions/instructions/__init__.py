@@ -11,10 +11,16 @@ browser, also add a handler for its slug to the ``care_govt_hmis_fe`` plug.
 See the README.
 """
 
-from questionnaire_actions.instructions.redirect import RedirectInstruction
+from questionnaire_actions.instructions.redirect_to_path import (
+    RedirectToPathInstruction,
+)
+from questionnaire_actions.instructions.redirect_to_questionnaire import (
+    RedirectToQuestionnaireInstruction,
+)
 
 INSTRUCTIONS = [
-    RedirectInstruction,
+    RedirectToQuestionnaireInstruction,
+    RedirectToPathInstruction,
 ]
 
 
