@@ -45,6 +45,8 @@ setup(
             "invoice_auto_balance.*",
             "patient_demographics",
             "patient_demographics.*",
+            "patient_identifier_yearly_reset",
+            "patient_identifier_yearly_reset.*",
             "encounter_hospital_identifier",
             "encounter_hospital_identifier.*",
             "encounter_access_authorization",
