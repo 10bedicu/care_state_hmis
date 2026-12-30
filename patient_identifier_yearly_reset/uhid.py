@@ -1,11 +1,9 @@
 from django.db import transaction
-from django.db.models.signals import pre_save
-from django.dispatch import receiver
 from django.utils import timezone
 
 from care.emr.models.patient import PatientIdentifier, PatientIdentifierConfig
 from care.emr.resources.patient_identifier.default_expression_evaluator import (
-    evaluate_patient_default_expression,
+    evaluate_patient_default_expression as care_uhid,
 )
 from care.emr.utils.expression_evaluator import evaluate_expression
 
@@ -13,18 +11,12 @@ from care.emr.utils.expression_evaluator import evaluate_expression
 FIRST_YEAR = 2027
 
 
-@receiver(pre_save, sender=PatientIdentifier, dispatch_uid="hmis_uhid_yearly_reset")
-def assign_yearly_uhid(sender, instance, **kwargs):
-    uhid_format = instance.config.config.get("default_value") or ""
-    if instance.pk or "current_year" not in uhid_format or "patient_count" not in uhid_format:
-        return
+def yearly_uhid(config, uhid_format):
+    # care_now() is UTC, so its year changes at 05:30 IST.
     year = timezone.localdate().year
-    if year < FIRST_YEAR:
-        return
-    # A UHID typed by staff differs from the one CARE generates and is kept.
-    if instance.value != evaluate_patient_default_expression(instance.config, uhid_format):
-        return
-    instance.value = next_uhid(instance.config, uhid_format, year)
+    if year < FIRST_YEAR or "current_year" not in uhid_format or "patient_count" not in uhid_format:
+        return care_uhid(config, uhid_format)
+    return next_uhid(config, uhid_format, year)
 
 
 def next_uhid(config, uhid_format, year):

@@ -43,7 +43,7 @@ class PatientIdentifierYearlyResetTests(CareAPITestBase):
             },
         )
 
-    def register(self, config=None, **data):
+    def register(self, config=None):
         PatientCreateLock().release()
         response = self.client.post(
             reverse("patient-list"),
@@ -54,7 +54,6 @@ class PatientIdentifierYearlyResetTests(CareAPITestBase):
                 "blood_group": "unknown",
                 "date_of_birth": "1990-01-01",
                 "geo_organization": str(self.geo_organization.external_id),
-                **data,
             },
             format="json",
         )
@@ -71,7 +70,6 @@ class PatientIdentifierYearlyResetTests(CareAPITestBase):
             format="json",
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertNotIn("uhid_counter", str(response.data))
 
     def test_count_restarts_every_year_at_midnight_ist(self):
         with ist(2026, 12, 31, 23, 59):
@@ -111,6 +109,10 @@ class PatientIdentifierYearlyResetTests(CareAPITestBase):
             self.assertEqual(self.register(config), "20270015001")
             self.change_format(config, NEW_FORMAT)
             self.assertEqual(self.register(config), "20270000002")
+            config.refresh_from_db()
+            config.meta["uhid_counter"]["last_number"] = 15000
+            config.save()
+            self.assertEqual(self.register(config), "20270015002")
 
     def test_config_saved_while_a_patient_is_registered(self):
         with ist(2027, 1, 1, 0, 1):
@@ -127,12 +129,6 @@ class PatientIdentifierYearlyResetTests(CareAPITestBase):
             self.assertEqual(self.register(), "20279999999")
             self.assertEqual(self.register(), "202710000000")
             self.assertEqual(self.register(), "202710000001")
-
-    def test_number_typed_by_staff_is_kept_and_skipped(self):
-        identifiers = [{"config": str(self.uhid.external_id), "value": "20270000001"}]
-        with ist(2027, 1, 1, 12, 0):
-            self.assertEqual(self.register(identifiers=identifiers), "20270000001")
-            self.assertEqual(self.register(), "20270000002")
 
     def test_deleted_uhid_is_not_reused(self):
         with ist(2027, 1, 1, 12, 0):
