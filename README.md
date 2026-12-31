@@ -8,6 +8,7 @@ This repository packages backend plugins that can be installed together from a s
 | --- | --- |
 | `invoice_auto_balance` | Automatically balances issued invoices when completed payment reconciliations cover the invoice amount. |
 | `patient_demographics` | Adds patient demographic extension fields such as related person, caste, and religion. |
+| `patient_identifier_yearly_reset` | Restarts auto-generated UHIDs from 1 every year. |
 | `encounter_hospital_identifier` | Assigns a hospital-facing encounter identifier and prevents it from being changed later. |
 | `encounter_access_authorization` | Adds custom encounter authorization rules for restarting completed encounters. |
 | `appointment_invoice_payment` | Creates and settles appointment-linked invoices when charge items are attached to bookings. |
@@ -23,6 +24,10 @@ Balances an issued invoice after a successful payment reconciliation. When the n
 ### `patient_demographics`
 
 Registers a patient extension schema with CARE so additional demographic fields can be stored and rendered with the patient resource. The current schema adds `related_person`, `caste`, and `religion`.
+
+### `patient_identifier_yearly_reset`
+
+Restarts auto-generated UHIDs from 1 at midnight on 1 January. See [`patient_identifier_yearly_reset/README.md`](patient_identifier_yearly_reset/README.md).
 
 ### `encounter_hospital_identifier`
 
