@@ -1,17 +1,26 @@
 # Patient Identifier Yearly Reset Plugin
 
-Restarts auto-generated UHIDs from 1 every year, starting in 2027.
+Restarts auto-generated UHIDs from 1 every year.
 
 ## What It Does
 
-- Replaces the CARE function that generates patient identifiers (`evaluate_patient_default_expression`).
-- Keeps a count for each patient identifier config, in that config's `meta`. The count restarts with the first patient registered after midnight on 1 January, in the server timezone (`Asia/Kolkata` in CARE).
-- Puts the number into the config's own format in place of `patient_count`. For example, `f'{current_year_yyyy}{patient_count:07d}'` gives `20270000001`. A starting number in the format, such as `15000 + patient_count`, is kept.
-- Leaves formats without the year alone, because restarting them would repeat old numbers.
-- Skips numbers that are already in use.
+At midnight on 1 January, in the server timezone (`Asia/Kolkata` in CARE), a Celery job rewrites the format of every active patient identifier config named `UHID`. The new format has the year typed in and takes away the UHIDs issued so far:
+
+| Before | After, with 320703 UHIDs issued |
+| --- | --- |
+| `f'{current_year_yyyy}{patient_count:07d}'` | `f'2027{patient_count - 320703 + 1:07d}'` |
+| `f'{current_year_yy}{patient_count:07d}'` | `f'27{patient_count - 320703 + 1:07d}'` |
+
+- The new format is always the year and a 7-digit count. Anything else in the old one, such as a starting number, is dropped.
+- A config that already has a UHID for the new year is left alone, so a second or late run cannot repeat numbers.
 
 ## Setup
 
-There are no settings or migrations. Add the plug to both the web and Celery environments before the year starts. Celery needs it because ABDM scan and share creates patients there. Without the plug, CARE numbers UHIDs from its own total count, which would mix two series in one year.
+There are no settings or migrations. Add the plug to the Celery beat and worker environments before the year starts.
 
-To drop a starting number from the format, change it soon after midnight on 1 January with the plug live. Dropping it earlier repeats numbers from the old year. Used numbers are skipped one at a time, so changing it, or adding the plug, months later can make one registration slow.
+If Celery was down at midnight, run the job from the Django shell. In the first year, do it before 05:30 IST, when CARE's own year changes. In later years the format still has the old year typed in, so patients keep getting that year's numbers until the job runs.
+
+```python
+from patient_identifier_yearly_reset.tasks import restart_uhid_count
+restart_uhid_count()
+```
